@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  applications Application[]
+  fileAssets   FileAsset[]
+  auditLogs    AuditLog[]
+}
+
+model Application {
+  id              String    @id @default(cuid())
+  userId          String
+  companyName     String
+  jobTitle        String
+  city            String?
+  appliedDate     DateTime?
+  channel         String?
+  jobLink         String?
+  priority        Priority  @default(MEDIUM)
+  status          AppStatus @default(DRAFT)
+  notes           String?
+  nextAction      String?
+  nextActionDueAt DateTime?
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            User      @relation(fields: [userId], references: [id])
+  activityLogs    ActivityLog[]
+  offer           Offer?
+  fileAssets      FileAsset[]
+  @@index([userId, status])
+  @@index([userId, updatedAt])
+  @@index([userId, nextActionDueAt])
+  @@index([userId, companyName])
+}
+
+model ActivityLog {
+  id            String       @id @default(cuid())
+  applicationId String
+  userId        String
+  type          LogType
+  title         String
+  content       String?
+  metadata      Json?
+  oldStatus     AppStatus?
+  newStatus     AppStatus?
+  createdAt     DateTime     @default(now())
+  application   Application  @relation(fields: [applicationId], references: [id])
+  fileAssets    FileAsset[]
+  @@index([applicationId, createdAt])
+}
+
+model FileAsset {
+  id            String   @id @default(cuid())
+  userId        String
+  applicationId String?
+  activityLogId String?
+  fileName      String
+  fileType      String
+  fileSize      Int
+  fileHash      String?
+  storageKey    String
+  storageType   String @default("local")
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id])
+  application   Application? @relation(fields: [applicationId], references: [id])
+  activityLog   ActivityLog? @relation(fields: [activityLogId], references: [id])
+  @@index([userId])
+  @@index([applicationId])
+}
+
+model Offer {
+  id            String   @id @default(cuid())
+  applicationId String   @unique
+  baseSalary    Float?
+  bonus         Float?
+  signOn        Float?
+  rsu           Float?
+  currency      String   @default("CNY")
+  salaryPeriod  String   @default("monthly")
+  level         String?
+  location      String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  application   Application @relation(fields: [applicationId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  target    String?
+  detail    String?
+  ip        String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+  @@index([userId, createdAt])
+}
+
+enum AppStatus {
+  DRAFT
+  APPLIED
+  OA
+  HR
+  TECH
+  ONSITE
+  OFFER
+  REJECTED
+  WITHDRAWN
+  ARCHIVED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum LogType {
+  STATUS_CHANGE
+  INTERVIEW
+  COMMUNICATION
+  REVIEW
+  NOTE
+  FILE_UPLOAD
+}
